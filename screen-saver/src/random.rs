@@ -29,6 +29,12 @@ impl Random {
         (self.bits() % most as u64) as i32
     }
 
+    pub fn shuffle<T>(&mut self, items: &mut [T]) {
+        for at in (1..items.len()).rev() {
+            items.swap(at, self.below(at as i32 + 1) as usize);
+        }
+    }
+
     pub fn share(&mut self) -> f64 {
         (self.bits() >> 11) as f64 / (1u64 << 53) as f64
     }
