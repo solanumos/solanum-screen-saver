@@ -33,18 +33,33 @@ const ABOUT: [(&str, &str); 7] = [
 
 fn usage() -> String {
     t(
-        "usage: solanum-screen-saver start | stop | toggle | effect [NAME] | list",
+        "usage: solanum-screen-saver start [--idle] | stop | toggle | effect [NAME] | list",
         &[],
     )
 }
 
-fn start() -> ExitCode {
+fn start(idle: bool) -> ExitCode {
     if control::running().is_some() {
         return ExitCode::SUCCESS;
     }
     if session::locked() {
         log::info("the screen is locked, so the screensaver stays off");
         return ExitCode::SUCCESS;
+    }
+    if idle {
+        match session::full_screen() {
+            Ok(false) => {}
+            Ok(true) => {
+                log::info("a window is full screen, so the screensaver stays off");
+                return ExitCode::SUCCESS;
+            }
+            Err(error) => {
+                log::warn(format_args!(
+                    "Sway can't be read, so the screensaver stays off: {error}"
+                ));
+                return ExitCode::SUCCESS;
+            }
+        }
     }
     let me = std::env::current_exe().map_or_else(
         |_| "solanum-screen-saver".to_string(),
@@ -88,13 +103,14 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args[..] {
         ["run"] => show::run(),
-        ["start"] => start(),
+        ["start"] => start(false),
+        ["start", "--idle"] => start(true),
         ["stop"] => {
             control::stop();
             ExitCode::SUCCESS
         }
         ["toggle"] if control::stop() => ExitCode::SUCCESS,
-        ["toggle"] => start(),
+        ["toggle"] => start(false),
         ["effect"] => {
             println!("{}", settings::effect());
             ExitCode::SUCCESS
