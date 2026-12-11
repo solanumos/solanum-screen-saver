@@ -68,6 +68,7 @@ struct Grid {
     width: i32,
     height: i32,
     size: u32,
+    whole: bool,
 }
 
 fn start(share: f64, room: i32, span: i32, snap: i32) -> i32 {
@@ -102,12 +103,17 @@ fn grid(picture: &Picture, canvas: &Canvas<'_>, spot: (f64, f64)) -> Grid {
             .unwrap_or_else(|| cell(11))
     };
     let snap = if picture.pixels { width } else { 1 };
+    let whole = picture.pixels || {
+        let line = "M".repeat(usize::try_from(picture.width).unwrap_or(0));
+        canvas.measure(Face::Display, size, &line).0 == picture.width * width
+    };
     Grid {
         left: start(spot.0, wide, picture.width * width, snap),
         top: start(spot.1, tall, picture.height * height, snap),
         width,
         height,
         size,
+        whole,
     }
 }
 
@@ -139,7 +145,7 @@ pub fn draw(
         };
         let mut run = String::from(glyph);
         let mut column = cell.x;
-        while let Some(next) = marks.get(at) {
+        while let Some(next) = marks.get(at).filter(|_| grid.whole) {
             match next.cell.glyph {
                 Some(more)
                     if next.ink == ink && next.cell.y == cell.y && next.cell.x == column + 1 =>
