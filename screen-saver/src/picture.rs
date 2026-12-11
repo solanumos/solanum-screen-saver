@@ -9,13 +9,23 @@ const BURST: &str = include_str!("../../files/usr/share/solanum/screen-saver/tex
 pub struct Cell {
     pub x: i32,
     pub y: i32,
+    pub glyph: Option<char>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Picture {
+    pub pixels: bool,
     pub width: i32,
     pub height: i32,
     pub cells: Vec<Cell>,
+}
+
+fn plain(glyph: char) -> char {
+    if glyph.is_whitespace() || glyph.is_control() {
+        ' '
+    } else {
+        glyph
+    }
 }
 
 impl Picture {
@@ -36,16 +46,29 @@ impl Picture {
     }
 
     fn parse(text: &str) -> Option<Picture> {
+        let rows: Vec<Vec<char>> = text
+            .lines()
+            .take(TALLEST)
+            .map(|line| line.chars().take(WIDEST).map(plain).collect())
+            .collect();
+        let pixels = rows
+            .iter()
+            .flatten()
+            .all(|glyph| matches!(glyph, ' ' | '▀' | '▄' | '█'));
         let mut cells = Vec::new();
-        for (y, line) in (0..).zip(text.lines().take(TALLEST)) {
-            for (x, glyph) in (0..).zip(line.chars().take(WIDEST)) {
-                let pixel = |y| Cell { x, y };
+        for (y, row) in (0..).zip(&rows) {
+            for (x, &glyph) in (0..).zip(row) {
+                let pixel = |y| Cell { x, y, glyph: None };
                 match glyph {
+                    ' ' => {}
+                    _ if !pixels => cells.push(Cell {
+                        x,
+                        y,
+                        glyph: Some(glyph),
+                    }),
                     '▀' => cells.push(pixel(2 * y)),
                     '▄' => cells.push(pixel(2 * y + 1)),
-                    '█' => cells.extend([pixel(2 * y), pixel(2 * y + 1)]),
-                    _ if glyph.is_whitespace() => {}
-                    _ => return None,
+                    _ => cells.extend([pixel(2 * y), pixel(2 * y + 1)]),
                 }
             }
         }
@@ -58,6 +81,7 @@ impl Picture {
             cell.y -= top;
         }
         Some(Picture {
+            pixels,
             width: right - left + 1,
             height: bottom - top + 1,
             cells,
