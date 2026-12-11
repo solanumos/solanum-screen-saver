@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use crate::effect::Effect;
 use crate::paint::{Ink, Mark};
-use crate::picture::{Cell, Picture};
+use crate::picture::{Cell, Glyph, Picture};
 use crate::random::Random;
 
 const CIPHER: &[u8] = b"#$%&*+/0123456789<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^{|}~";
@@ -53,7 +53,8 @@ impl Decrypt {
             let ink = if time >= spot.solve {
                 Some(Ink::Full)
             } else if let Some(glyph) = cell.glyph.as_mut() {
-                glyph.letter = char::from(CIPHER[self.random.below(CIPHER.len() as i32) as usize]);
+                let letter = char::from(CIPHER[self.random.below(CIPHER.len() as i32) as usize]);
+                *glyph = Glyph::new(letter.encode_utf8(&mut [0; 4]), glyph.rtl);
                 Some(if self.random.below(2) == 0 {
                     Ink::Grey
                 } else {

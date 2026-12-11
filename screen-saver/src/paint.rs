@@ -143,17 +143,17 @@ pub fn draw(
             block(canvas, colours, area, ink);
             continue;
         };
-        let mut run = vec![glyph.letter];
+        let mut run = vec![glyph.text()];
         let mut column = cell.x;
         while let Some(next) = marks.get(at).filter(|_| grid.whole || glyph.rtl) {
-            match next.cell.glyph {
+            match &next.cell.glyph {
                 Some(more)
                     if next.ink == ink
                         && next.cell.y == cell.y
                         && next.cell.x == column + 1
                         && more.rtl == glyph.rtl =>
                 {
-                    run.push(more.letter)
+                    run.push(more.text())
                 }
                 _ => break,
             }
@@ -163,7 +163,7 @@ pub fn draw(
         if glyph.rtl {
             run.reverse();
         }
-        let run: String = run.into_iter().collect();
+        let run = run.concat();
         canvas.text(Face::Display, grid.size, x, y, &run, colours.ink(ink));
     }
 }

@@ -9,3 +9,4 @@ publish.workspace = true
 libc = "0.2.169"
 solanum-common = { workspace = true, features = ["pixels"] }
 unicode-bidi = "0.3.17"
+unicode-segmentation = "1.12.0"

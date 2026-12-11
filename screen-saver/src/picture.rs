@@ -1,15 +1,40 @@
 use solanum_common::{config, fs, log};
 use unicode_bidi::BidiInfo;
+use unicode_segmentation::UnicodeSegmentation;
 
 const MOST: u64 = 64 << 10;
 const WIDEST: usize = 200;
 const TALLEST: usize = 100;
+const LONGEST: usize = 15;
 const BURST: &str = include_str!("../../files/usr/share/solanum/screen-saver/text.txt");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Glyph {
-    pub letter: char,
+    bytes: [u8; LONGEST],
+    length: u8,
     pub rtl: bool,
+}
+
+impl Glyph {
+    pub fn new(text: &str, rtl: bool) -> Glyph {
+        let length = text
+            .char_indices()
+            .map(|(at, letter)| at + letter.len_utf8())
+            .take_while(|&end| end <= LONGEST)
+            .last()
+            .unwrap_or(0);
+        let mut bytes = [0; LONGEST];
+        bytes[..length].copy_from_slice(&text.as_bytes()[..length]);
+        Glyph {
+            bytes,
+            length: length as u8,
+            rtl,
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        std::str::from_utf8(&self.bytes[..usize::from(self.length)]).unwrap_or_default()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,17 +52,17 @@ pub struct Picture {
     pub cells: Vec<Cell>,
 }
 
-fn plain(glyph: char) -> char {
-    if glyph.is_whitespace() || glyph.is_control() {
-        ' '
-    } else {
-        glyph
-    }
+fn plain(cluster: &str, rtl: bool) -> Glyph {
+    let blank = cluster
+        .chars()
+        .next()
+        .is_none_or(|letter| letter.is_whitespace() || letter.is_control());
+    Glyph::new(if blank { " " } else { cluster }, rtl)
 }
 
 fn row(line: &str) -> (bool, Vec<Glyph>) {
     let end = line
-        .char_indices()
+        .grapheme_indices(true)
         .nth(WIDEST)
         .map_or(line.len(), |(at, _)| at);
     let line = &line[..end];
@@ -48,10 +73,7 @@ fn row(line: &str) -> (bool, Vec<Glyph>) {
         for run in runs {
             let rtl = levels[run.start].is_rtl();
             let start = glyphs.len();
-            glyphs.extend(line[run].chars().map(|letter| Glyph {
-                letter: plain(letter),
-                rtl,
-            }));
+            glyphs.extend(line[run].graphemes(true).map(|cluster| plain(cluster, rtl)));
             if rtl {
                 glyphs[start..].reverse();
             }
@@ -86,9 +108,9 @@ impl Picture {
         let pixels = rows
             .iter()
             .flat_map(|(_, glyphs)| glyphs)
-            .all(|glyph| matches!(glyph.letter, ' ' | '▀' | '▄' | '█'));
+            .all(|glyph| matches!(glyph.text(), " " | "▀" | "▄" | "█"));
         let extent = |(rtl, glyphs): &(bool, Vec<Glyph>)| {
-            let blank = |glyph: &&Glyph| glyph.letter == ' ';
+            let blank = |glyph: &&Glyph| glyph.text() == " ";
             let after = if *rtl {
                 glyphs.iter().take_while(blank).count()
             } else {
@@ -106,15 +128,15 @@ impl Picture {
             };
             for (x, &glyph) in (shift..).zip(glyphs) {
                 let pixel = |y| Cell { x, y, glyph: None };
-                match glyph.letter {
-                    ' ' => {}
+                match glyph.text() {
+                    " " => {}
                     _ if !pixels => cells.push(Cell {
                         x,
                         y,
                         glyph: Some(glyph),
                     }),
-                    '▀' => cells.push(pixel(2 * y)),
-                    '▄' => cells.push(pixel(2 * y + 1)),
+                    "▀" => cells.push(pixel(2 * y)),
+                    "▄" => cells.push(pixel(2 * y + 1)),
                     _ => cells.extend([pixel(2 * y), pixel(2 * y + 1)]),
                 }
             }
