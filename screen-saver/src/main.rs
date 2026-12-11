@@ -3,6 +3,7 @@ mod effect;
 mod paint;
 mod picture;
 mod random;
+mod session;
 mod settings;
 mod show;
 
@@ -39,6 +40,10 @@ fn usage() -> String {
 
 fn start() -> ExitCode {
     if control::running().is_some() {
+        return ExitCode::SUCCESS;
+    }
+    if session::locked() {
+        log::info("the screen is locked, so the screensaver stays off");
         return ExitCode::SUCCESS;
     }
     let me = std::env::current_exe().map_or_else(

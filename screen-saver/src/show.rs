@@ -11,10 +11,12 @@ use crate::effect::{self, Effect};
 use crate::paint::{self, Colours, Ink, Mark};
 use crate::picture::Picture;
 use crate::random::Random;
+use crate::session;
 use crate::settings;
 
 const SETTLE: Duration = Duration::from_millis(600);
 const STEP: Duration = Duration::from_millis(120);
+const WATCH: Duration = Duration::from_secs(1);
 const HOLD: i32 = 50;
 const REST: i32 = 10;
 
@@ -37,6 +39,7 @@ struct Saver {
     marks: Vec<Mark>,
     pointer: Option<(Place, f64, f64)>,
     started: Instant,
+    watched: Instant,
 }
 
 impl Saver {
@@ -111,6 +114,12 @@ impl Program for Saver {
     }
 
     fn tick(&mut self) -> Act {
+        if self.watched.elapsed() >= WATCH {
+            self.watched = Instant::now();
+            if session::locked() {
+                return Act::QUIT;
+            }
+        }
         let act = if self.advance() {
             Act::REDRAW
         } else {
@@ -163,6 +172,7 @@ pub fn run() -> ExitCode {
         marks: Vec::new(),
         pointer: None,
         started: Instant::now(),
+        watched: Instant::now(),
     };
     saver.round();
     match pixels::layers("solanum-screen-saver", saver) {
