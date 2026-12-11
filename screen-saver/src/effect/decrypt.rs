@@ -54,7 +54,7 @@ impl Decrypt {
                 Some(Ink::Full)
             } else if let Some(glyph) = cell.glyph.as_mut() {
                 let letter = char::from(CIPHER[self.random.below(CIPHER.len() as i32) as usize]);
-                *glyph = Glyph::new(letter.encode_utf8(&mut [0; 4]), glyph.rtl);
+                *glyph = Glyph::new(letter.encode_utf8(&mut [0; 4]), false);
                 Some(if self.random.below(2) == 0 {
                     Ink::Grey
                 } else {
