@@ -1,6 +1,6 @@
 use crate::effect::Effect;
 use crate::paint::{Ink, Mark};
-use crate::picture::{Cell, Picture};
+use crate::picture::{Cell, Glyph, Picture};
 use crate::random::Random;
 
 const MARGIN: i32 = 8;
@@ -14,8 +14,8 @@ pub struct Life {
     height: i32,
     alive: Vec<bool>,
     before: Vec<bool>,
-    glyphs: Vec<Option<char>>,
-    spare: Vec<char>,
+    glyphs: Vec<Option<Glyph>>,
+    spare: Vec<Glyph>,
     random: Random,
     fading: i32,
 }

@@ -1,4 +1,5 @@
 use solanum_common::{config, fs, log};
+use unicode_bidi::BidiInfo;
 
 const MOST: u64 = 64 << 10;
 const WIDEST: usize = 200;
@@ -6,10 +7,16 @@ const TALLEST: usize = 100;
 const BURST: &str = include_str!("../../files/usr/share/solanum/screen-saver/text.txt");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Glyph {
+    pub letter: char,
+    pub rtl: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cell {
     pub x: i32,
     pub y: i32,
-    pub glyph: Option<char>,
+    pub glyph: Option<Glyph>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -26,6 +33,35 @@ fn plain(glyph: char) -> char {
     } else {
         glyph
     }
+}
+
+fn row(line: &str) -> (bool, Vec<Glyph>) {
+    let end = line
+        .char_indices()
+        .nth(WIDEST)
+        .map_or(line.len(), |(at, _)| at);
+    let line = &line[..end];
+    let info = BidiInfo::new(line, None);
+    let mut glyphs = Vec::new();
+    for paragraph in &info.paragraphs {
+        let (levels, runs) = info.visual_runs(paragraph, paragraph.range.clone());
+        for run in runs {
+            let rtl = levels[run.start].is_rtl();
+            let start = glyphs.len();
+            glyphs.extend(line[run].chars().map(|letter| Glyph {
+                letter: plain(letter),
+                rtl,
+            }));
+            if rtl {
+                glyphs[start..].reverse();
+            }
+        }
+    }
+    let rtl = info
+        .paragraphs
+        .first()
+        .is_some_and(|paragraph| paragraph.level.is_rtl());
+    (rtl, glyphs)
 }
 
 impl Picture {
@@ -46,20 +82,31 @@ impl Picture {
     }
 
     fn parse(text: &str) -> Option<Picture> {
-        let rows: Vec<Vec<char>> = text
-            .lines()
-            .take(TALLEST)
-            .map(|line| line.chars().take(WIDEST).map(plain).collect())
-            .collect();
+        let rows: Vec<(bool, Vec<Glyph>)> = text.lines().take(TALLEST).map(row).collect();
         let pixels = rows
             .iter()
-            .flatten()
-            .all(|glyph| matches!(glyph, ' ' | '▀' | '▄' | '█'));
+            .flat_map(|(_, glyphs)| glyphs)
+            .all(|glyph| matches!(glyph.letter, ' ' | '▀' | '▄' | '█'));
+        let extent = |(rtl, glyphs): &(bool, Vec<Glyph>)| {
+            let blank = |glyph: &&Glyph| glyph.letter == ' ';
+            let after = if *rtl {
+                glyphs.iter().take_while(blank).count()
+            } else {
+                glyphs.iter().rev().take_while(blank).count()
+            };
+            (glyphs.len() - after) as i32
+        };
+        let widest = rows.iter().map(extent).max().unwrap_or(0);
         let mut cells = Vec::new();
-        for (y, row) in (0..).zip(&rows) {
-            for (x, &glyph) in (0..).zip(row) {
+        for (y, (rtl, glyphs)) in (0..).zip(&rows) {
+            let shift = if *rtl {
+                widest - glyphs.len() as i32
+            } else {
+                0
+            };
+            for (x, &glyph) in (shift..).zip(glyphs) {
                 let pixel = |y| Cell { x, y, glyph: None };
-                match glyph {
+                match glyph.letter {
                     ' ' => {}
                     _ if !pixels => cells.push(Cell {
                         x,

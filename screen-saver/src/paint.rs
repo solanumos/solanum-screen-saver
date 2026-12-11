@@ -143,20 +143,27 @@ pub fn draw(
             block(canvas, colours, area, ink);
             continue;
         };
-        let mut run = String::from(glyph);
+        let mut run = vec![glyph.letter];
         let mut column = cell.x;
-        while let Some(next) = marks.get(at).filter(|_| grid.whole) {
+        while let Some(next) = marks.get(at).filter(|_| grid.whole || glyph.rtl) {
             match next.cell.glyph {
                 Some(more)
-                    if next.ink == ink && next.cell.y == cell.y && next.cell.x == column + 1 =>
+                    if next.ink == ink
+                        && next.cell.y == cell.y
+                        && next.cell.x == column + 1
+                        && more.rtl == glyph.rtl =>
                 {
-                    run.push(more)
+                    run.push(more.letter)
                 }
                 _ => break,
             }
             column += 1;
             at += 1;
         }
+        if glyph.rtl {
+            run.reverse();
+        }
+        let run: String = run.into_iter().collect();
         canvas.text(Face::Display, grid.size, x, y, &run, colours.ink(ink));
     }
 }
