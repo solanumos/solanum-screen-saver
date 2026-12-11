@@ -1,3 +1,4 @@
+mod control;
 mod effect;
 mod paint;
 mod picture;
@@ -7,8 +8,8 @@ mod show;
 
 use std::process::ExitCode;
 
-use solanum_common::log;
 use solanum_common::words::t;
+use solanum_common::{log, run};
 
 const ABOUT: [(&str, &str); 7] = [
     ("random", "A different effect each round"),
@@ -30,7 +31,27 @@ const ABOUT: [(&str, &str); 7] = [
 ];
 
 fn usage() -> String {
-    t("usage: solanum-screen-saver effect [NAME] | list", &[])
+    t(
+        "usage: solanum-screen-saver start | stop | toggle | effect [NAME] | list",
+        &[],
+    )
+}
+
+fn start() -> ExitCode {
+    if control::running().is_some() {
+        return ExitCode::SUCCESS;
+    }
+    let me = std::env::current_exe().map_or_else(
+        |_| "solanum-screen-saver".to_string(),
+        |path| path.to_string_lossy().into_owned(),
+    );
+    match run::detach(&me, &["run"]) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{}", t("the screensaver can't start: %s", &[&error]));
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn effect(name: &str) -> ExitCode {
@@ -62,6 +83,13 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args[..] {
         ["run"] => show::run(),
+        ["start"] => start(),
+        ["stop"] => {
+            control::stop();
+            ExitCode::SUCCESS
+        }
+        ["toggle"] if control::stop() => ExitCode::SUCCESS,
+        ["toggle"] => start(),
         ["effect"] => {
             println!("{}", settings::effect());
             ExitCode::SUCCESS

@@ -6,6 +6,7 @@ use solanum_common::pixels::{
     self, Act, Canvas, Edge, Input, Layer, Place, Program, Screen, Sender, Surface,
 };
 
+use crate::control;
 use crate::effect::{self, Effect};
 use crate::paint::{self, Colours, Ink, Mark};
 use crate::picture::Picture;
@@ -139,6 +140,16 @@ impl Program for Saver {
 }
 
 pub fn run() -> ExitCode {
+    let _held = match control::hold() {
+        Ok(Some(held)) => held,
+        Ok(None) => return ExitCode::SUCCESS,
+        Err(error) => {
+            log::error(format_args!(
+                "the screensaver can't hold its place: {error}"
+            ));
+            return ExitCode::FAILURE;
+        }
+    };
     let picture = Picture::load();
     let mut random = Random::seeded();
     let mut saver = Saver {
