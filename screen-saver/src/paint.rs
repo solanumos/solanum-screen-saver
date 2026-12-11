@@ -1,7 +1,7 @@
 use solanum_common::pixels::{Canvas, Face, Rect};
 use solanum_common::theme::{Colour, Theme};
 
-use crate::picture::Picture;
+use crate::picture::{Cell, Picture};
 
 const LARGEST: i32 = 16;
 
@@ -69,10 +69,15 @@ fn grid(picture: &Picture, canvas: &Canvas<'_>, spot: (f64, f64)) -> Grid {
     }
 }
 
-pub fn draw(canvas: &mut Canvas<'_>, colours: &Colours, picture: &Picture, spot: (f64, f64)) {
+pub fn draw(
+    canvas: &mut Canvas<'_>,
+    colours: &Colours,
+    picture: &Picture,
+    spot: (f64, f64),
+    cells: &[Cell],
+) {
     canvas.fill(colours.back);
     let grid = grid(picture, canvas, spot);
-    let cells = &picture.cells;
     let mut at = 0;
     while let Some(cell) = cells.get(at) {
         let (x, y) = (

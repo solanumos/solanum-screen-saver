@@ -1,5 +1,6 @@
 mod paint;
 mod picture;
+mod random;
 mod show;
 
 use std::process::ExitCode;
