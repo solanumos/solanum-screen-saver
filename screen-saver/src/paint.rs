@@ -1,4 +1,4 @@
-use solanum_common::pixels::{Canvas, Face, Rect};
+use solanum_common::pixels::{Canvas, Face, Rect, Tone};
 use solanum_common::theme::{Colour, Theme};
 
 use crate::picture::{Cell, Picture};
@@ -9,6 +9,8 @@ const LARGEST: i32 = 16;
 pub enum Ink {
     Full,
     Grey,
+    Half,
+    Quarter,
     Faint,
 }
 
@@ -39,9 +41,18 @@ impl Colours {
     fn ink(&self, ink: Ink) -> Colour {
         match ink {
             Ink::Full => self.full,
-            Ink::Grey => self.grey,
-            Ink::Faint => self.faint,
+            Ink::Grey | Ink::Half => self.grey,
+            Ink::Quarter | Ink::Faint => self.faint,
         }
+    }
+}
+
+fn block(canvas: &mut Canvas<'_>, colours: &Colours, area: Rect, ink: Ink) {
+    let dot = (area.width.min(area.height) / 4).max(1);
+    match ink {
+        Ink::Half => canvas.dither(area, Tone::Half, dot, colours.full),
+        Ink::Quarter => canvas.dither(area, Tone::Quarter, dot, colours.full),
+        _ => canvas.rect(area, colours.ink(ink)),
     }
 }
 
@@ -123,7 +134,7 @@ pub fn draw(
                 width: grid.width,
                 height: grid.height,
             };
-            canvas.rect(area, colours.ink(ink));
+            block(canvas, colours, area, ink);
             continue;
         };
         let mut run = String::from(glyph);

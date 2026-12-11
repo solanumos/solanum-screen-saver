@@ -18,6 +18,10 @@ impl Random {
         mixed ^ (mixed >> 31)
     }
 
+    pub fn fork(&mut self) -> Random {
+        Random(self.bits())
+    }
+
     pub fn below(&mut self, most: i32) -> i32 {
         if most <= 0 {
             return 0;
