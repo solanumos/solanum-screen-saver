@@ -43,19 +43,23 @@ fn start(idle: bool) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if session::locked() {
-        log::info("the screen is locked, so the screensaver stays off");
+        log::info(t("the screen is locked, so the screensaver stays off", &[]));
         return ExitCode::SUCCESS;
     }
     if idle {
         match session::full_screen() {
             Ok(false) => {}
             Ok(true) => {
-                log::info("a window is full screen, so the screensaver stays off");
+                log::info(t(
+                    "a window is full screen, so the screensaver stays off",
+                    &[],
+                ));
                 return ExitCode::SUCCESS;
             }
             Err(error) => {
-                log::warn(format_args!(
-                    "Sway can't be read, so the screensaver stays off: {error}"
+                log::warn(t(
+                    "Sway can't be read, so the screensaver stays off: %s",
+                    &[&error],
                 ));
                 return ExitCode::SUCCESS;
             }
