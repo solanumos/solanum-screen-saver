@@ -1,3 +1,4 @@
+mod beams;
 mod decrypt;
 mod print;
 mod rain;
@@ -7,7 +8,7 @@ use crate::paint::Mark;
 use crate::picture::Picture;
 use crate::random::Random;
 
-const NAMES: [&str; 4] = ["rain", "decrypt", "print", "wipe"];
+const NAMES: [&str; 5] = ["beams", "rain", "decrypt", "print", "wipe"];
 
 pub trait Effect {
     fn build(&mut self, step: i32, marks: &mut Vec<Mark>) -> bool;
@@ -16,6 +17,7 @@ pub trait Effect {
 
 pub fn make(picture: &Picture, random: &mut Random) -> Box<dyn Effect> {
     match NAMES[random.below(NAMES.len() as i32) as usize] {
+        "beams" => Box::new(beams::Beams::new(picture, random)),
         "rain" => Box::new(rain::Rain::new(picture, random)),
         "decrypt" => Box::new(decrypt::Decrypt::new(picture, random)),
         "wipe" => Box::new(wipe::Wipe::new(picture, random)),
