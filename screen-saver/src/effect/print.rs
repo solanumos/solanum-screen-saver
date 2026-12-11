@@ -6,6 +6,7 @@ const STEPS: i32 = 30;
 
 pub struct Print {
     cells: Vec<(i32, Cell)>,
+    width: i32,
     end: i32,
     rate: i32,
 }
@@ -20,6 +21,7 @@ impl Print {
                 .iter()
                 .map(|&cell| (cell.y * width + cell.x, cell))
                 .collect(),
+            width,
             end,
             rate: end / STEPS + 1,
         }
@@ -35,6 +37,19 @@ impl Print {
                 };
                 marks.push(Mark { cell, ink });
             }
+        }
+        if head >= self.end {
+            return;
+        }
+        let (row, caret) = (head / self.width, head % self.width);
+        for x in caret..self.width {
+            let cell = Cell {
+                x,
+                y: row,
+                glyph: None,
+            };
+            let ink = if x == caret { Ink::Grey } else { Ink::Faint };
+            marks.push(Mark { cell, ink });
         }
     }
 }

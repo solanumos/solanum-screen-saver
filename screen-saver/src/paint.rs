@@ -9,6 +9,7 @@ const LARGEST: i32 = 16;
 pub enum Ink {
     Full,
     Grey,
+    Faint,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +22,7 @@ pub struct Colours {
     back: Colour,
     full: Colour,
     grey: Colour,
+    faint: Colour,
 }
 
 impl Colours {
@@ -30,6 +32,7 @@ impl Colours {
             back: theme.colour("bg"),
             full: theme.colour("fg"),
             grey: theme.colour("fg-2"),
+            faint: theme.colour("line"),
         }
     }
 
@@ -37,6 +40,7 @@ impl Colours {
         match ink {
             Ink::Full => self.full,
             Ink::Grey => self.grey,
+            Ink::Faint => self.faint,
         }
     }
 }
