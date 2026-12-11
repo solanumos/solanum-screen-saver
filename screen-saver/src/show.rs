@@ -10,6 +10,7 @@ use crate::effect::{self, Effect};
 use crate::paint::{self, Colours, Ink, Mark};
 use crate::picture::Picture;
 use crate::random::Random;
+use crate::settings;
 
 const SETTLE: Duration = Duration::from_millis(600);
 const STEP: Duration = Duration::from_millis(120);
@@ -46,7 +47,7 @@ impl Saver {
     fn round(&mut self) {
         let mut share = || 0.2 + 0.6 * self.random.share();
         self.spot = (share(), share());
-        self.effect = effect::make(&self.picture, &mut self.random);
+        self.effect = effect::make(&settings::effect(), &self.picture, &mut self.random);
         self.switch(Phase::Build);
     }
 
@@ -142,7 +143,7 @@ pub fn run() -> ExitCode {
     let mut random = Random::seeded();
     let mut saver = Saver {
         colours: Colours::current(),
-        effect: effect::make(&picture, &mut random),
+        effect: effect::make("print", &picture, &mut random),
         picture,
         random,
         spot: (0.5, 0.5),
