@@ -5,12 +5,15 @@ use solanum_common::log;
 use solanum_common::pixels::{
     self, Act, Canvas, Edge, Input, Layer, Place, Program, Screen, Surface,
 };
-use solanum_common::theme::{Colour, Theme};
+
+use crate::paint::{self, Colours};
+use crate::picture::Picture;
 
 const SETTLE: Duration = Duration::from_millis(600);
 
 struct Saver {
-    background: Colour,
+    colours: Colours,
+    picture: Picture,
     pointer: Option<(Place, f64, f64)>,
     started: Instant,
 }
@@ -32,7 +35,7 @@ impl Program for Saver {
     type Message = ();
 
     fn draw(&mut self, _place: &Place, canvas: &mut Canvas<'_>) {
-        canvas.fill(self.background);
+        paint::draw(canvas, &self.colours, &self.picture, (0.5, 0.5));
     }
 
     fn surfaces(&mut self, _screen: &Screen, _screens: &[Screen]) -> Vec<Surface> {
@@ -57,7 +60,8 @@ impl Program for Saver {
 
 pub fn run() -> ExitCode {
     let saver = Saver {
-        background: Theme::current().colour("bg"),
+        colours: Colours::current(),
+        picture: Picture::load(),
         pointer: None,
         started: Instant::now(),
     };
