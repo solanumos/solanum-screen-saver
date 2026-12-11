@@ -104,6 +104,7 @@ impl Picture {
     }
 
     fn parse(text: &str) -> Option<Picture> {
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let rows: Vec<(bool, Vec<Glyph>)> = text.lines().take(TALLEST).map(row).collect();
         let pixels = rows
             .iter()
