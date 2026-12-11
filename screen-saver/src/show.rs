@@ -46,7 +46,7 @@ impl Saver {
     fn round(&mut self) {
         let mut share = || 0.2 + 0.6 * self.random.share();
         self.spot = (share(), share());
-        self.effect = effect::make(&self.picture);
+        self.effect = effect::make(&self.picture, &mut self.random);
         self.switch(Phase::Build);
     }
 
@@ -139,11 +139,12 @@ impl Program for Saver {
 
 pub fn run() -> ExitCode {
     let picture = Picture::load();
+    let mut random = Random::seeded();
     let mut saver = Saver {
         colours: Colours::current(),
-        effect: effect::make(&picture),
+        effect: effect::make(&picture, &mut random),
         picture,
-        random: Random::seeded(),
+        random,
         spot: (0.5, 0.5),
         phase: Phase::Build,
         step: 0,

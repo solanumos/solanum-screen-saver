@@ -18,6 +18,13 @@ impl Random {
         mixed ^ (mixed >> 31)
     }
 
+    pub fn below(&mut self, most: i32) -> i32 {
+        if most <= 0 {
+            return 0;
+        }
+        (self.bits() % most as u64) as i32
+    }
+
     pub fn share(&mut self) -> f64 {
         (self.bits() >> 11) as f64 / (1u64 << 53) as f64
     }
