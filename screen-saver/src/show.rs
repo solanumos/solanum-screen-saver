@@ -15,6 +15,7 @@ use crate::session;
 use crate::settings;
 
 const SETTLE: Duration = Duration::from_millis(600);
+const NUDGE: f64 = 4.0;
 const STEP: Duration = Duration::from_millis(120);
 const WATCH: Duration = Duration::from_secs(1);
 const HOLD: i32 = 50;
@@ -90,11 +91,16 @@ impl Saver {
     }
 
     fn moved(&mut self, place: &Place, x: f64, y: f64) -> Act {
-        if let Some((was, from_x, from_y)) = &self.pointer {
-            let far = was != place || (x - from_x).abs() + (y - from_y).abs() >= 1.0;
-            if far && self.started.elapsed() >= SETTLE {
-                return Act::QUIT;
+        let settled = self.started.elapsed() >= SETTLE;
+        match &self.pointer {
+            Some((was, from_x, from_y)) if settled && was == place => {
+                if (x - from_x).abs() + (y - from_y).abs() >= NUDGE {
+                    return Act::QUIT;
+                }
+                return Act::NONE;
             }
+            Some(_) if settled => return Act::QUIT,
+            _ => {}
         }
         self.pointer = Some((place.clone(), x, y));
         Act::NONE
