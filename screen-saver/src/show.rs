@@ -6,17 +6,21 @@ use solanum_common::pixels::{
     self, Act, Canvas, Edge, Input, Layer, Place, Program, Screen, Sender, Surface,
 };
 
-use crate::paint::{self, Colours};
-use crate::picture::{Cell, Picture};
+use crate::effect::{self, Effect};
+use crate::paint::{self, Colours, Ink, Mark};
+use crate::picture::Picture;
 use crate::random::Random;
 
 const SETTLE: Duration = Duration::from_millis(600);
 const STEP: Duration = Duration::from_millis(120);
-const HOLD: u32 = 50;
-const REST: u32 = 10;
+const HOLD: i32 = 50;
+const REST: i32 = 10;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
+    Build,
     Hold,
+    Clear,
     Rest,
 }
 
@@ -24,38 +28,60 @@ struct Saver {
     colours: Colours,
     picture: Picture,
     random: Random,
+    effect: Box<dyn Effect>,
     spot: (f64, f64),
     phase: Phase,
-    step: u32,
-    shown: Vec<Cell>,
+    step: i32,
+    marks: Vec<Mark>,
     pointer: Option<(Place, f64, f64)>,
     started: Instant,
 }
 
 impl Saver {
+    fn switch(&mut self, phase: Phase) {
+        self.phase = phase;
+        self.step = 0;
+    }
+
     fn round(&mut self) {
         let mut share = || 0.2 + 0.6 * self.random.share();
         self.spot = (share(), share());
-        self.phase = Phase::Hold;
-        self.step = 0;
-        self.shown.clone_from(&self.picture.cells);
+        self.effect = effect::make(&self.picture);
+        self.switch(Phase::Build);
     }
 
     fn advance(&mut self) -> bool {
-        self.step += 1;
         match self.phase {
-            Phase::Hold if self.step >= HOLD => {
-                self.phase = Phase::Rest;
-                self.step = 0;
-                self.shown.clear();
-                true
+            Phase::Hold if self.step >= HOLD => self.switch(Phase::Clear),
+            Phase::Rest if self.step >= REST => self.round(),
+            Phase::Hold | Phase::Rest => {
+                self.step += 1;
+                return false;
             }
-            Phase::Rest if self.step >= REST => {
-                self.round();
-                true
-            }
-            _ => false,
+            Phase::Build | Phase::Clear => {}
         }
+        self.marks.clear();
+        let done = if self.phase == Phase::Build {
+            self.effect.build(self.step, &mut self.marks)
+        } else {
+            self.effect.clear(self.step, &mut self.marks)
+        };
+        paint::settle(&mut self.marks);
+        self.step += 1;
+        if done && self.phase == Phase::Build {
+            let whole = self.picture.cells.iter();
+            self.marks = whole
+                .map(|&cell| Mark {
+                    cell,
+                    ink: Ink::Full,
+                })
+                .collect();
+            self.switch(Phase::Hold);
+        } else if done {
+            self.marks.clear();
+            self.switch(Phase::Rest);
+        }
+        true
     }
 
     fn moved(&mut self, place: &Place, x: f64, y: f64) -> Act {
@@ -74,10 +100,11 @@ impl Program for Saver {
     type Message = ();
 
     fn draw(&mut self, _place: &Place, canvas: &mut Canvas<'_>) {
-        paint::draw(canvas, &self.colours, &self.picture, self.spot, &self.shown);
+        paint::draw(canvas, &self.colours, &self.picture, self.spot, &self.marks);
     }
 
     fn start(&mut self, _sender: Sender<()>) -> Act {
+        self.advance();
         Act::REDRAW.after(STEP)
     }
 
@@ -111,14 +138,16 @@ impl Program for Saver {
 }
 
 pub fn run() -> ExitCode {
+    let picture = Picture::load();
     let mut saver = Saver {
         colours: Colours::current(),
-        picture: Picture::load(),
+        effect: effect::make(&picture),
+        picture,
         random: Random::seeded(),
         spot: (0.5, 0.5),
-        phase: Phase::Hold,
+        phase: Phase::Build,
         step: 0,
-        shown: Vec::new(),
+        marks: Vec::new(),
         pointer: None,
         started: Instant::now(),
     };

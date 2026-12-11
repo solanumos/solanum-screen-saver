@@ -1,3 +1,4 @@
+mod effect;
 mod paint;
 mod picture;
 mod random;

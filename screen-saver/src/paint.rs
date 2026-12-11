@@ -5,9 +5,22 @@ use crate::picture::{Cell, Picture};
 
 const LARGEST: i32 = 16;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ink {
+    Full,
+    Grey,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub cell: Cell,
+    pub ink: Ink,
+}
+
 pub struct Colours {
     back: Colour,
     full: Colour,
+    grey: Colour,
 }
 
 impl Colours {
@@ -16,8 +29,22 @@ impl Colours {
         Colours {
             back: theme.colour("bg"),
             full: theme.colour("fg"),
+            grey: theme.colour("fg-2"),
         }
     }
+
+    fn ink(&self, ink: Ink) -> Colour {
+        match ink {
+            Ink::Full => self.full,
+            Ink::Grey => self.grey,
+        }
+    }
+}
+
+pub fn settle(marks: &mut Vec<Mark>) {
+    marks.reverse();
+    marks.sort_by_key(|mark| (mark.cell.y, mark.cell.x));
+    marks.dedup_by_key(|mark| (mark.cell.x, mark.cell.y));
 }
 
 struct Grid {
@@ -74,12 +101,12 @@ pub fn draw(
     colours: &Colours,
     picture: &Picture,
     spot: (f64, f64),
-    cells: &[Cell],
+    marks: &[Mark],
 ) {
     canvas.fill(colours.back);
     let grid = grid(picture, canvas, spot);
     let mut at = 0;
-    while let Some(cell) = cells.get(at) {
+    while let Some(&Mark { cell, ink }) = marks.get(at) {
         let (x, y) = (
             grid.left + cell.x * grid.width,
             grid.top + cell.y * grid.height,
@@ -92,19 +119,23 @@ pub fn draw(
                 width: grid.width,
                 height: grid.height,
             };
-            canvas.rect(area, colours.full);
+            canvas.rect(area, colours.ink(ink));
             continue;
         };
         let mut run = String::from(glyph);
         let mut column = cell.x;
-        while let Some(next) = cells.get(at) {
-            match next.glyph {
-                Some(more) if next.y == cell.y && next.x == column + 1 => run.push(more),
+        while let Some(next) = marks.get(at) {
+            match next.cell.glyph {
+                Some(more)
+                    if next.ink == ink && next.cell.y == cell.y && next.cell.x == column + 1 =>
+                {
+                    run.push(more)
+                }
                 _ => break,
             }
             column += 1;
             at += 1;
         }
-        canvas.text(Face::Display, grid.size, x, y, &run, colours.full);
+        canvas.text(Face::Display, grid.size, x, y, &run, colours.ink(ink));
     }
 }
