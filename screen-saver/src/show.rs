@@ -139,7 +139,8 @@ impl Program for Saver {
             Surface::new(Layer::Overlay)
                 .edges(&Edge::ALL)
                 .exclusive(-1)
-                .keyboard(),
+                .keyboard()
+                .hide_pointer(),
         ]
     }
 
