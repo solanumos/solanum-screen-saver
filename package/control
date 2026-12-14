@@ -1,0 +1,10 @@
+Package: solanum-screen-saver
+Architecture: any
+Maintainer: Ahmadlolbit <ahmadyassin714@gmail.com>
+Depends: ${shlibs:Depends}, solanum-desktop
+Section: x11
+Priority: optional
+Homepage: https://github.com/solanumos/solanum-screen-saver
+Description: Solanum's screensaver, drawn in pixels
+ Your text, or the burst when you have none, on every screen while you're
+ away, in the theme's greys. Any key, button or pointer move ends it.
