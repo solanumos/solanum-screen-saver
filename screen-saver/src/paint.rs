@@ -4,6 +4,7 @@ use solanum_common::theme::{Colour, Theme};
 use crate::picture::{Cell, Picture};
 
 const LARGEST: i32 = 16;
+const UNIT: i32 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ink {
@@ -115,6 +116,17 @@ fn grid(picture: &Picture, canvas: &Canvas<'_>, spot: (f64, f64)) -> Grid {
         size,
         whole,
     }
+}
+
+pub fn veil(canvas: &mut Canvas<'_>, colours: &Colours, tone: u8) {
+    canvas.clear();
+    let whole = Rect {
+        x: 0,
+        y: 0,
+        width: canvas.width(),
+        height: canvas.height(),
+    };
+    canvas.dither(whole, Tone::Step(tone), UNIT, colours.back);
 }
 
 pub fn draw(
