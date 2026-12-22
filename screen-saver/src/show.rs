@@ -167,7 +167,7 @@ impl Program for Saver {
 }
 
 pub fn run() -> ExitCode {
-    let _held = match control::hold() {
+    let _held = match control::hold(control::SAVER) {
         Ok(Some(held)) => held,
         Ok(None) => return ExitCode::SUCCESS,
         Err(error) => {

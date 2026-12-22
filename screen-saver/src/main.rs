@@ -6,6 +6,7 @@ mod random;
 mod session;
 mod settings;
 mod show;
+mod veil;
 
 use std::process::ExitCode;
 
@@ -33,13 +34,37 @@ const ABOUT: [(&str, &str); 7] = [
 
 fn usage() -> String {
     t(
-        "usage: solanum-screen-saver start [--idle] | stop | toggle | effect [NAME] | list",
+        "usage: solanum-screen-saver start [--idle] | dim | stop | toggle | effect [NAME] | list",
         &[],
     )
 }
 
+fn detach(what: &str) -> ExitCode {
+    let me = std::env::current_exe().map_or_else(
+        |_| "solanum-screen-saver".to_string(),
+        |path| path.to_string_lossy().into_owned(),
+    );
+    match run::detach(&me, &[what]) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{}", t("the screensaver can't start: %s", &[&error]));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn dim() -> ExitCode {
+    let covered = [control::SAVER, control::VEIL]
+        .iter()
+        .any(|which| control::running(which).is_some());
+    match covered || session::locked() {
+        true => ExitCode::FAILURE,
+        false => detach("veil"),
+    }
+}
+
 fn start(idle: bool) -> ExitCode {
-    if control::running().is_some() {
+    if control::running(control::SAVER).is_some() {
         return ExitCode::SUCCESS;
     }
     if session::locked() {
@@ -65,17 +90,7 @@ fn start(idle: bool) -> ExitCode {
             }
         }
     }
-    let me = std::env::current_exe().map_or_else(
-        |_| "solanum-screen-saver".to_string(),
-        |path| path.to_string_lossy().into_owned(),
-    );
-    match run::detach(&me, &["run"]) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("{}", t("the screensaver can't start: %s", &[&error]));
-            ExitCode::FAILURE
-        }
-    }
+    detach("run")
 }
 
 fn effect(name: &str) -> ExitCode {
@@ -107,13 +122,16 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args[..] {
         ["run"] => show::run(),
+        ["veil"] => veil::run(),
+        ["dim"] => dim(),
         ["start"] => start(false),
         ["start", "--idle"] => start(true),
         ["stop"] => {
-            control::stop();
+            control::stop(control::SAVER);
+            control::stop(control::VEIL);
             ExitCode::SUCCESS
         }
-        ["toggle"] if control::stop() => ExitCode::SUCCESS,
+        ["toggle"] if control::stop(control::SAVER) => ExitCode::SUCCESS,
         ["toggle"] => start(false),
         ["effect"] => {
             println!("{}", settings::effect());
