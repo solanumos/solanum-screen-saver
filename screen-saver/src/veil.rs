@@ -1,5 +1,5 @@
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use solanum_common::log;
 use solanum_common::pixels::{
@@ -53,7 +53,16 @@ impl Program for Veil {
     }
 }
 
-pub fn run() -> ExitCode {
+fn late(until: &str) -> bool {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let until = until.parse().unwrap_or(0);
+    now.is_ok_and(|now| now.as_millis() > until)
+}
+
+pub fn run(until: &str) -> ExitCode {
+    if late(until) {
+        return ExitCode::SUCCESS;
+    }
     let _held = match control::hold(control::VEIL) {
         Ok(Some(held)) => held,
         Ok(None) => return ExitCode::SUCCESS,

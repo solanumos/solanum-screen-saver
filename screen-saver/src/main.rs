@@ -9,6 +9,8 @@ mod show;
 mod veil;
 
 use std::process::ExitCode;
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use solanum_common::words::t;
 use solanum_common::{log, run};
@@ -32,6 +34,9 @@ const ABOUT: [(&str, &str); 7] = [
     ("life", "The picture comes alive in Conway's Game of Life"),
 ];
 
+const PATIENCE: Duration = Duration::from_secs(2);
+const PAUSE: Duration = Duration::from_millis(20);
+
 fn usage() -> String {
     t(
         "usage: solanum-screen-saver start [--idle] | dim | stop | toggle | effect [NAME] | list",
@@ -39,12 +44,12 @@ fn usage() -> String {
     )
 }
 
-fn detach(what: &str) -> ExitCode {
+fn detach(words: &[&str]) -> ExitCode {
     let me = std::env::current_exe().map_or_else(
         |_| "solanum-screen-saver".to_string(),
         |path| path.to_string_lossy().into_owned(),
     );
-    match run::detach(&me, &[what]) {
+    match run::detach(&me, words) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{}", t("the screensaver can't start: %s", &[&error]));
@@ -54,13 +59,24 @@ fn detach(what: &str) -> ExitCode {
 }
 
 fn dim() -> ExitCode {
-    let covered = [control::SAVER, control::VEIL]
-        .iter()
-        .any(|which| control::running(which).is_some());
-    match covered || session::locked() {
-        true => ExitCode::FAILURE,
-        false => detach("veil"),
+    if control::running(control::VEIL).is_some() {
+        return ExitCode::SUCCESS;
     }
+    if control::running(control::SAVER).is_some() || session::locked() {
+        return ExitCode::FAILURE;
+    }
+    let until = SystemTime::now() + PATIENCE;
+    let latest = until.duration_since(UNIX_EPOCH).unwrap_or_default();
+    if detach(&["veil", &latest.as_millis().to_string()]) != ExitCode::SUCCESS {
+        return ExitCode::FAILURE;
+    }
+    while SystemTime::now() < until {
+        if control::running(control::VEIL).is_some() {
+            return ExitCode::SUCCESS;
+        }
+        thread::sleep(PAUSE);
+    }
+    ExitCode::FAILURE
 }
 
 fn start(idle: bool) -> ExitCode {
@@ -90,7 +106,7 @@ fn start(idle: bool) -> ExitCode {
             }
         }
     }
-    detach("run")
+    detach(&["run"])
 }
 
 fn effect(name: &str) -> ExitCode {
@@ -122,7 +138,7 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args[..] {
         ["run"] => show::run(),
-        ["veil"] => veil::run(),
+        ["veil", until] => veil::run(until),
         ["dim"] => dim(),
         ["start"] => start(false),
         ["start", "--idle"] => start(true),
