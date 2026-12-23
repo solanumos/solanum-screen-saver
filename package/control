@@ -1,7 +1,7 @@
 Package: solanum-screen-saver
 Architecture: any
 Maintainer: Ahmadlolbit <ahmadyassin714@gmail.com>
-Depends: ${shlibs:Depends}, solanum-desktop
+Depends: ${shlibs:Depends}, solanum-desktop, solanum-common
 Section: x11
 Priority: optional
 Homepage: https://github.com/solanumos/solanum-screen-saver
