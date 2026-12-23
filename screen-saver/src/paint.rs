@@ -155,7 +155,7 @@ pub fn draw(
             block(canvas, colours, area, ink);
             continue;
         };
-        let mut run = vec![glyph.text()];
+        let mut run = vec![glyph.text];
         let mut column = cell.x;
         while let Some(next) = marks.get(at).filter(|_| grid.whole || glyph.rtl) {
             match &next.cell.glyph {
@@ -165,7 +165,7 @@ pub fn draw(
                         && next.cell.x == column + 1
                         && more.rtl == glyph.rtl =>
                 {
-                    run.push(more.text())
+                    run.push(more.text)
                 }
                 _ => break,
             }

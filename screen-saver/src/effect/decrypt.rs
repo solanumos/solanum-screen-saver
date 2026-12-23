@@ -5,7 +5,7 @@ use crate::paint::{Ink, Mark};
 use crate::picture::{Cell, Glyph, Picture};
 use crate::random::Random;
 
-const CIPHER: &[u8] = b"#$%&*+/0123456789<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^{|}~";
+const CIPHER: &str = "#$%&*+/0123456789<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^{|}~";
 const WAKE: i32 = 8;
 const SOLVE: i32 = 24;
 const NOISE: [Option<Ink>; 4] = [Some(Ink::Half), Some(Ink::Quarter), Some(Ink::Faint), None];
@@ -53,8 +53,11 @@ impl Decrypt {
             let ink = if time >= spot.solve {
                 Some(Ink::Full)
             } else if let Some(glyph) = cell.glyph.as_mut() {
-                let letter = char::from(CIPHER[self.random.below(CIPHER.len() as i32) as usize]);
-                *glyph = Glyph::new(letter.encode_utf8(&mut [0; 4]), false);
+                let at = self.random.below(CIPHER.len() as i32) as usize;
+                *glyph = Glyph {
+                    text: &CIPHER[at..=at],
+                    rtl: false,
+                };
                 Some(if self.random.below(2) == 0 {
                     Ink::Grey
                 } else {
