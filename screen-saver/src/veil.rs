@@ -53,16 +53,12 @@ impl Program for Veil {
     }
 }
 
-fn late(until: &str) -> bool {
+pub fn late(until: u128) -> bool {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    let until = until.parse().unwrap_or(0);
     now.is_ok_and(|now| now.as_millis() > until)
 }
 
 pub fn run(until: &str) -> ExitCode {
-    if late(until) {
-        return ExitCode::SUCCESS;
-    }
     let _held = match control::hold(control::VEIL) {
         Ok(Some(held)) => held,
         Ok(None) => return ExitCode::SUCCESS,
@@ -71,6 +67,9 @@ pub fn run(until: &str) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    if late(until.parse().unwrap_or(0)) {
+        return ExitCode::SUCCESS;
+    }
     match pixels::layers("solanum-screen-saver", Veil { at: 0 }) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
