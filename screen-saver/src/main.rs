@@ -66,17 +66,21 @@ fn dim() -> ExitCode {
         return ExitCode::FAILURE;
     }
     let until = SystemTime::now() + PATIENCE;
-    let latest = until.duration_since(UNIX_EPOCH).unwrap_or_default();
-    if detach(&["veil", &latest.as_millis().to_string()]) != ExitCode::SUCCESS {
+    let until = until.duration_since(UNIX_EPOCH).unwrap_or_default();
+    let until = until.as_millis();
+    if detach(&["veil", &until.to_string()]) != ExitCode::SUCCESS {
         return ExitCode::FAILURE;
     }
-    while SystemTime::now() < until {
+    loop {
+        let late = veil::late(until);
         if control::running(control::VEIL).is_some() {
             return ExitCode::SUCCESS;
         }
+        if late {
+            return ExitCode::FAILURE;
+        }
         thread::sleep(PAUSE);
     }
-    ExitCode::FAILURE
 }
 
 fn start(idle: bool) -> ExitCode {
