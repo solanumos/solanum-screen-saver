@@ -59,6 +59,16 @@ fn untabbed(line: &'static str) -> &'static str {
     spread.leak()
 }
 
+fn wide(cluster: &str) -> bool {
+    cluster.chars().next().is_some_and(|letter| {
+        matches!(letter,
+            '\u{1100}'..='\u{115f}' | '\u{2e80}'..='\u{303e}' | '\u{3041}'..='\u{a4cf}'
+            | '\u{ac00}'..='\u{d7a3}' | '\u{f900}'..='\u{faff}' | '\u{fe30}'..='\u{fe6f}'
+            | '\u{ff00}'..='\u{ff60}' | '\u{ffe0}'..='\u{ffe6}' | '\u{1f300}'..='\u{1f64f}'
+            | '\u{1f900}'..='\u{1f9ff}' | '\u{20000}'..='\u{3fffd}')
+    })
+}
+
 fn row(line: &'static str) -> (bool, Vec<Glyph>) {
     let line = untabbed(line);
     let end = line
@@ -73,7 +83,12 @@ fn row(line: &'static str) -> (bool, Vec<Glyph>) {
         for run in runs {
             let rtl = levels[run.start].is_rtl();
             let start = glyphs.len();
-            glyphs.extend(line[run].graphemes(true).map(|cluster| plain(cluster, rtl)));
+            for cluster in line[run].graphemes(true) {
+                glyphs.push(plain(cluster, rtl));
+                if wide(cluster) {
+                    glyphs.push(plain(" ", rtl));
+                }
+            }
             if rtl {
                 glyphs[start..].reverse();
             }
