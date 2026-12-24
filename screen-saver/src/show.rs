@@ -20,6 +20,7 @@ const STEP: Duration = Duration::from_millis(120);
 const WATCH: Duration = Duration::from_secs(1);
 const HOLD: i32 = 50;
 const REST: i32 = 10;
+const VEIL: [u8; 5] = [3, 6, 9, 12, 14];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
@@ -39,6 +40,7 @@ struct Saver {
     step: i32,
     marks: Vec<Mark>,
     pointer: Option<(Place, f64, f64)>,
+    veil: usize,
     started: Instant,
     watched: Instant,
 }
@@ -111,15 +113,24 @@ impl Program for Saver {
     type Message = ();
 
     fn draw(&mut self, _place: &Place, canvas: &mut Canvas<'_>) {
-        paint::draw(canvas, &self.colours, &self.picture, self.spot, &self.marks);
+        match VEIL.get(self.veil) {
+            Some(&tone) => paint::veil(canvas, &self.colours, tone),
+            None => paint::draw(canvas, &self.colours, &self.picture, self.spot, &self.marks),
+        }
     }
 
     fn start(&mut self, _sender: Sender<()>) -> Act {
-        self.advance();
         Act::REDRAW.after(STEP)
     }
 
     fn tick(&mut self) -> Act {
+        if self.veil < VEIL.len() {
+            self.veil += 1;
+            if self.veil == VEIL.len() {
+                self.advance();
+            }
+            return Act::REDRAW.after(STEP);
+        }
         if self.watched.elapsed() >= WATCH {
             self.watched = Instant::now();
             if session::locked() {
@@ -156,7 +167,7 @@ impl Program for Saver {
 }
 
 pub fn run() -> ExitCode {
-    let _held = match control::hold() {
+    let _held = match control::hold(control::SAVER) {
         Ok(Some(held)) => held,
         Ok(None) => return ExitCode::SUCCESS,
         Err(error) => {
@@ -178,6 +189,7 @@ pub fn run() -> ExitCode {
         step: 0,
         marks: Vec::new(),
         pointer: None,
+        veil: 0,
         started: Instant::now(),
         watched: Instant::now(),
     };
