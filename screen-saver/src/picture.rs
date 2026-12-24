@@ -5,6 +5,7 @@ use unicode_segmentation::UnicodeSegmentation;
 const MOST: u64 = 64 << 10;
 const WIDEST: usize = 200;
 const TALLEST: usize = 100;
+const TAB: usize = 8;
 const BURST: &str = include_str!("../../files/usr/share/solanum/screen-saver/text.txt");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +40,27 @@ fn plain(cluster: &'static str, rtl: bool) -> Glyph {
     }
 }
 
+fn untabbed(line: &'static str) -> &'static str {
+    if !line.contains('\t') {
+        return line;
+    }
+    let mut spread = String::new();
+    let mut column = 0;
+    for cluster in line.graphemes(true) {
+        if cluster == "\t" {
+            let gap = TAB - column % TAB;
+            spread.extend(std::iter::repeat_n(' ', gap));
+            column += gap;
+        } else {
+            spread.push_str(cluster);
+            column += 1;
+        }
+    }
+    spread.leak()
+}
+
 fn row(line: &'static str) -> (bool, Vec<Glyph>) {
+    let line = untabbed(line);
     let end = line
         .grapheme_indices(true)
         .nth(WIDEST)
