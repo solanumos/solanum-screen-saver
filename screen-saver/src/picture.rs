@@ -93,7 +93,11 @@ fn row(line: &'static str) -> (bool, Vec<Glyph>) {
                     text: if glyph.text == " " { " " } else { "" },
                     rtl,
                 };
-                glyphs.extend([glyph, second]);
+                glyphs.extend(if rtl {
+                    [second, glyph]
+                } else {
+                    [glyph, second]
+                });
             }
             if rtl {
                 glyphs[start..].reverse();
