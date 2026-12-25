@@ -53,7 +53,7 @@ fn untabbed(line: &'static str) -> &'static str {
             column += gap;
         } else {
             spread.push_str(cluster);
-            column += 1;
+            column += 1 + usize::from(wide(cluster));
         }
     }
     spread.leak()
