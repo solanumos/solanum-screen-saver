@@ -8,6 +8,7 @@ use solanum_common::pixels::{
 use solanum_common::theme::Colour;
 
 use crate::control;
+use crate::settings;
 
 const STEP: Duration = Duration::from_millis(120);
 const TONES: [u8; 4] = [3, 5, 7, 9];
@@ -70,7 +71,11 @@ pub fn run(until: &str) -> ExitCode {
     if late(until.parse().unwrap_or(0)) {
         return ExitCode::SUCCESS;
     }
-    match pixels::layers("solanum-screen-saver", Veil { at: 0 }) {
+    let at = match settings::still() {
+        true => TONES.len() - 1,
+        false => 0,
+    };
+    match pixels::layers("solanum-screen-saver", Veil { at }) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             log::error(format_args!("the screens can't be dimmed: {error}"));

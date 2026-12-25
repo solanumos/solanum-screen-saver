@@ -18,6 +18,7 @@ const SETTLE: Duration = Duration::from_millis(600);
 const NUDGE: f64 = 4.0;
 const STEP: Duration = Duration::from_millis(120);
 const WATCH: Duration = Duration::from_secs(1);
+const MOVE: Duration = Duration::from_secs(30);
 const HOLD: i32 = 50;
 const REST: i32 = 10;
 const VEIL: [u8; 5] = [3, 6, 9, 12, 14];
@@ -43,6 +44,8 @@ struct Saver {
     veil: usize,
     started: Instant,
     watched: Instant,
+    still: bool,
+    placed: Instant,
 }
 
 impl Saver {
@@ -51,9 +54,24 @@ impl Saver {
         self.step = 0;
     }
 
-    fn round(&mut self) {
+    fn place(&mut self) {
         let mut share = || 0.2 + 0.6 * self.random.share();
         self.spot = (share(), share());
+        self.placed = Instant::now();
+    }
+
+    fn whole(&mut self) {
+        let cells = self.picture.cells.iter();
+        self.marks = cells
+            .map(|&cell| Mark {
+                cell,
+                ink: Ink::Full,
+            })
+            .collect();
+    }
+
+    fn round(&mut self) {
+        self.place();
         self.effect = effect::make(&settings::effect(), &self.picture, &mut self.random);
         self.switch(Phase::Build);
     }
@@ -77,13 +95,7 @@ impl Saver {
         paint::settle(&mut self.marks);
         self.step += 1;
         if done && self.phase == Phase::Build {
-            let whole = self.picture.cells.iter();
-            self.marks = whole
-                .map(|&cell| Mark {
-                    cell,
-                    ink: Ink::Full,
-                })
-                .collect();
+            self.whole();
             self.switch(Phase::Hold);
         } else if done {
             self.marks.clear();
@@ -136,6 +148,15 @@ impl Program for Saver {
             if session::locked() {
                 return Act::QUIT;
             }
+        }
+        if self.still {
+            let act = if self.placed.elapsed() >= MOVE {
+                self.place();
+                Act::REDRAW
+            } else {
+                Act::NONE
+            };
+            return act.after(WATCH);
         }
         let act = if self.advance() {
             Act::REDRAW
@@ -192,8 +213,16 @@ pub fn run() -> ExitCode {
         veil: 0,
         started: Instant::now(),
         watched: Instant::now(),
+        still: settings::still(),
+        placed: Instant::now(),
     };
-    saver.round();
+    if saver.still {
+        saver.veil = VEIL.len();
+        saver.place();
+        saver.whole();
+    } else {
+        saver.round();
+    }
     match pixels::layers("solanum-screen-saver", saver) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
