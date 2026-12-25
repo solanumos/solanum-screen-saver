@@ -5,6 +5,7 @@ use unicode_segmentation::UnicodeSegmentation;
 const MOST: u64 = 64 << 10;
 const WIDEST: usize = 200;
 const TALLEST: usize = 100;
+const TAB: usize = 8;
 const BURST: &str = include_str!("../../files/usr/share/solanum/screen-saver/text.txt");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +40,38 @@ fn plain(cluster: &'static str, rtl: bool) -> Glyph {
     }
 }
 
+fn untabbed(line: &'static str) -> &'static str {
+    if !line.contains('\t') {
+        return line;
+    }
+    let mut spread = String::new();
+    let mut column = 0;
+    for cluster in line.graphemes(true) {
+        if cluster == "\t" {
+            let gap = TAB - column % TAB;
+            spread.extend(std::iter::repeat_n(' ', gap));
+            column += gap;
+        } else {
+            spread.push_str(cluster);
+            column += 1 + usize::from(wide(cluster));
+        }
+    }
+    spread.leak()
+}
+
+fn wide(cluster: &str) -> bool {
+    cluster.chars().next().is_some_and(|letter| {
+        matches!(letter,
+            '\u{1100}'..='\u{115f}' | '\u{2e80}'..='\u{303e}' | '\u{3041}'..='\u{a4cf}'
+            | '\u{ac00}'..='\u{d7a3}' | '\u{f900}'..='\u{faff}' | '\u{fe30}'..='\u{fe6f}'
+            | '\u{ff00}'..='\u{ff60}' | '\u{ffe0}'..='\u{ffe6}' | '\u{1f300}'..='\u{1f64f}'
+            | '\u{1f680}'..='\u{1f6ff}' | '\u{1f900}'..='\u{1f9ff}' | '\u{1fa70}'..='\u{1faff}'
+            | '\u{20000}'..='\u{3fffd}')
+    })
+}
+
 fn row(line: &'static str) -> (bool, Vec<Glyph>) {
+    let line = untabbed(line);
     let end = line
         .grapheme_indices(true)
         .nth(WIDEST)
@@ -52,7 +84,22 @@ fn row(line: &'static str) -> (bool, Vec<Glyph>) {
         for run in runs {
             let rtl = levels[run.start].is_rtl();
             let start = glyphs.len();
-            glyphs.extend(line[run].graphemes(true).map(|cluster| plain(cluster, rtl)));
+            for cluster in line[run].graphemes(true) {
+                let glyph = plain(cluster, rtl);
+                if !wide(cluster) {
+                    glyphs.push(glyph);
+                    continue;
+                }
+                let second = Glyph {
+                    text: if glyph.text == " " { " " } else { "" },
+                    rtl,
+                };
+                glyphs.extend(if rtl {
+                    [second, glyph]
+                } else {
+                    [glyph, second]
+                });
+            }
             if rtl {
                 glyphs[start..].reverse();
             }
@@ -108,7 +155,7 @@ impl Picture {
             for (x, &glyph) in (shift..).zip(glyphs) {
                 let pixel = |y| Cell { x, y, glyph: None };
                 match glyph.text {
-                    " " => {}
+                    " " | "" => {}
                     _ if !pixels => cells.push(Cell {
                         x,
                         y,
@@ -122,7 +169,10 @@ impl Picture {
         }
         let left = cells.iter().map(|cell| cell.x).min()?;
         let top = cells.iter().map(|cell| cell.y).min()?;
-        let right = cells.iter().map(|cell| cell.x).max()?;
+        let right = cells
+            .iter()
+            .map(|cell| cell.x + i32::from(cell.glyph.is_some_and(|glyph| wide(glyph.text))))
+            .max()?;
         let bottom = cells.iter().map(|cell| cell.y).max()?;
         for cell in &mut cells {
             cell.x -= left;
