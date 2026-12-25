@@ -84,10 +84,16 @@ fn row(line: &'static str) -> (bool, Vec<Glyph>) {
             let rtl = levels[run.start].is_rtl();
             let start = glyphs.len();
             for cluster in line[run].graphemes(true) {
-                glyphs.push(plain(cluster, rtl));
-                if wide(cluster) {
-                    glyphs.push(plain(" ", rtl));
+                let glyph = plain(cluster, rtl);
+                if !wide(cluster) {
+                    glyphs.push(glyph);
+                    continue;
                 }
+                let second = Glyph {
+                    text: if glyph.text == " " { " " } else { "" },
+                    rtl,
+                };
+                glyphs.extend([glyph, second]);
             }
             if rtl {
                 glyphs[start..].reverse();
@@ -144,7 +150,7 @@ impl Picture {
             for (x, &glyph) in (shift..).zip(glyphs) {
                 let pixel = |y| Cell { x, y, glyph: None };
                 match glyph.text {
-                    " " => {}
+                    " " | "" => {}
                     _ if !pixels => cells.push(Cell {
                         x,
                         y,
@@ -158,7 +164,10 @@ impl Picture {
         }
         let left = cells.iter().map(|cell| cell.x).min()?;
         let top = cells.iter().map(|cell| cell.y).min()?;
-        let right = cells.iter().map(|cell| cell.x).max()?;
+        let right = cells
+            .iter()
+            .map(|cell| cell.x + i32::from(cell.glyph.is_some_and(|glyph| wide(glyph.text))))
+            .max()?;
         let bottom = cells.iter().map(|cell| cell.y).max()?;
         for cell in &mut cells {
             cell.x -= left;
